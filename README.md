@@ -20,6 +20,8 @@ Santa Clara University Career Center, Employer Relations. A searchable list of i
 4. **Turn it on:** back in the editor, choose the function `setup` in the toolbar and click *Run*. Approve the permissions it asks for (it needs to read the sheet and connect to GitHub).
 5. Reload the sheet: a new **Internship Finder** menu appears.
 
+6. **Daily closed-posting check (optional but recommended):** in the sheet, click **Internship Finder › Turn on daily checks**. Every morning around 6 AM the script asks each employer's job site whether the posting is still up (about 195 of the positions are on job sites that allow this: Lockheed Martin, Northrop Grumman, Workday sites, SmartRecruiters, Lazard, Greenhouse, Ashby, Susquehanna). Taken-down postings get **Status: Closed**, which hides them on the website; results go to the **Check Log** tab. No extra key is needed. **Internship Finder › Check postings now** runs it on demand. If more than half of the postings look closed at once, the script closes nothing and leaves a note, because that usually means a job site changed.
+
 **Hand-off:** the script runs as the person who did step 4. Before that person leaves, a staff member should repeat steps 1 to 4 with their own accounts (or the token owner should add the staff member to the repository).
 
 ## Adding or changing a position

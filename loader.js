@@ -42,7 +42,7 @@ function toRecord(o){
     deadline:dl, deadline_kind:kind, deadline_short:kind==="rolling"?"Apply early; closes when filled":kind==="notlisted"?"Check posting; apply early":"",
     deadline_note:o["Deadline Details"]||"", pay:o["Pay"]||"Not published", pay_hourly:isNaN(ph)?null:ph,
     who:o["Who They Hire"]||"", work:o["What the Work Is"]||"", history:o["Company History for This Role"]||"",
-    verification:o["Verification"]||"Added by Career Center staff", url };
+    verification:(o["Last Checked"]&&/Open on the official site/i.test(o["Check Notes"]||""))?`Official job site checked automatically on ${o["Last Checked"]}`:(o["Verification"]||"Added by Career Center staff"), url };
 }
 function toWatch(o){ if(!o["Organization"]) return null;
   const t=new Date(); t.setDate(t.getDate()+1); const tomorrow=iso(t.getFullYear(),t.getMonth()+1,t.getDate());
