@@ -19,6 +19,7 @@ function onOpen() {
     .addItem("Set up automatic publishing", "setup")
     .addSeparator()
     .addItem("Check postings now", "checkPostingsNow")
+    .addItem("Find new postings now", "findNewPostingsNow")
     .addItem("Turn on daily checks", "setupDailyCheck")
     .addToUi();
 }
@@ -104,13 +105,13 @@ function setupDailyCheck() {
     .filter(t => t.getHandlerFunction() === "checkPostings")
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("checkPostings").timeBased().everyDays(1).atHour(6).create();
-  try { SpreadsheetApp.getUi().alert("Daily checks are on. Every morning around 6 AM, postings that were taken down are marked Closed and the website is updated."); } catch (e) {}
+  try { SpreadsheetApp.getUi().alert("Daily checks are on. Every morning around 6 AM, postings that were taken down are marked Closed, new postings are added, and the website is updated."); } catch (e) {}
 }
 
 function checkPostingsNow() {
   const s = checkPostings();
   SpreadsheetApp.getUi().alert("Check finished.\n\nStill open: " + s.open + "\nClosed and hidden from the website: " + s.closed +
-    "\nCould not check automatically: " + s.unknown + "\nNot supported (check by hand): " + s.manual +
+    "\nCould not check automatically: " + s.unknown + "\nNot supported (check by hand): " + s.manual + "\nNew positions added: " + (s.added || 0) +
     (s.guard ? "\n\nNote: " + s.guard : "") + "\n\nDetails are in the \"" + CHECK.logTab + "\" tab.");
 }
 
@@ -160,9 +161,14 @@ function checkPostings() {
     else { out.unknown++; sh.getRange(row, cNotes + 1).setValue("Could not check automatically on " + today + " (code " + j.code + "); check by hand"); }
   });
 
+  let added = [];
+  try { added = findNewPostings(); } catch (e) { console.warn("findNewPostings: " + e); }
+  out.added = added.length;
+
   let log = ss.getSheetByName(CHECK.logTab);
   if (!log) { log = ss.insertSheet(CHECK.logTab); log.appendRow(["Date", "Still open", "Closed", "Could not check", "Check by hand", "Closed positions", "Note"]); log.getRange(1, 1, 1, 7).setFontWeight("bold"); }
-  log.appendRow([today, out.open, out.closed, out.unknown, out.manual, out.closedList.join("\n"), guard]);
+  if (log.getRange(1, 8).getValue() !== "New positions added") log.getRange(1, 8, 1, 2).setValues([["New positions added", "New position names"]]).setFontWeight("bold");
+  log.appendRow([today, out.open, out.closed, out.unknown, out.manual, out.closedList.join("\n"), guard, added.length, added.join("\n")]);
 
   if (PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) publishToGitHub();
   return out;
@@ -207,4 +213,247 @@ function planCheck_(url) {
       judge: (code, body) => code === 404 || /job you're looking for is now closed/i.test(body) ? "closed" : (code === 200 ? "open" : "unknown") };
   }
   return null;
+}
+
+/* ======================================================================
+ * Daily discovery: add new postings that current sophomores can apply to.
+ * Sources with public feeds: Lockheed Martin, Northrop Grumman, Lawrence
+ * Livermore, Houlihan Lokey, Bain Capital, Lazard. Each source uses fixed
+ * rules (for example: no graduate-only, junior-only or senior-only roles).
+ * New rows are marked "Added automatically" in the Verification column and
+ * listed in the Check Log, so staff can review them and delete any mistake.
+ * ====================================================================== */
+
+const DISCOVER = { maxNewPerRun: 80 };
+const STATES = { AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming" };
+const BAY_RE = /San Francisco|Berkeley|Oakland|Livermore|Mountain View|Sunnyvale|Palo Alto|Menlo Park|Foster City|San Jose|Santa Clara|Redwood City|San Mateo|Fremont|Cupertino/i;
+
+function findNewPostingsNow() {
+  const added = findNewPostings();
+  if (added.length && PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) publishToGitHub();
+  SpreadsheetApp.getUi().alert(added.length ? "Added " + added.length + " new positions:\n\n" + added.slice(0, 25).join("\n") + (added.length > 25 ? "\n…" : "") : "No new positions found.");
+}
+
+/** Finds new postings and appends them to Open Positions. Returns "Company: Title" for each one added. */
+function findNewPostings() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  const sh = ss.getSheetByName(CHECK.tab);
+  const values = sh.getDataRange().getDisplayValues();
+  const head = values[0].map(h => String(h).trim());
+  const known = new Set(values.slice(1).map(r => postingKey_(String(r[head.indexOf("Official Application Link")] || ""))).filter(Boolean));
+  const today = new Date();
+  const found = [];
+  const sources = [discoverLockheed_, discoverNorthrop_, discoverLivermore_, discoverHoulihan_, discoverBainCapital_, discoverLazard_];
+  sources.forEach(fn => { try { fn(known, today).forEach(p => found.push(p)); } catch (e) { console.warn(fn.name + ": " + e); } });
+  const add = found.filter(p => !known.has(postingKey_(p.url))).slice(0, DISCOVER.maxNewPerRun);
+  if (!add.length) return [];
+  const rows = add.map(p => head.map(h => p.cols[h] !== undefined ? p.cols[h] : ""));
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
+  return add.map(p => p.cols["Company"] + ": " + p.cols["Position or Program"]);
+}
+
+function postingKey_(url) {
+  let m;
+  if ((m = url.match(/\/careers\/job\/(\d+)/))) return "ef:" + m[1];
+  if ((m = url.match(/smartrecruiters\.com\/[^\/]+\/(\d+)/))) return "sr:" + m[1];
+  if ((m = url.match(/myworkdayjobs\.com\/.*?_(R?E?Q?_?[A-Z]*\d[\w-]*)$/))) return "wd:" + m[1];
+  if ((m = url.match(/oraclecloud\.com\/.*\/job\/(\d+)/))) return "or:" + m[1];
+  return url;
+}
+
+function fmtDate_(d) { return Utilities.formatDate(d, "America/Los_Angeles", "MMM d, yyyy"); }
+function cityState_(s) { // "Owego, NY" or "United States-Virginia-McLean" -> "Owego, New York"
+  let m;
+  if ((m = s.match(/^United States-([^-]+)-(.+)$/))) return m[2].trim() + ", " + m[1].trim();
+  if ((m = s.match(/^(.+?),\s*([A-Z]{2})(,\s*US)?$/))) return m[1].trim() + ", " + (STATES[m[2]] || m[2]);
+  return s.trim();
+}
+function regionOf_(loc) { if (/virtual|remote/i.test(loc)) return "Virtual"; if (BAY_RE.test(loc)) return "San Francisco Bay Area"; if (/California/.test(loc)) return "California (outside the Bay Area)"; return "Other U.S. states"; }
+function stateOf_(loc) { const p = loc.split(","); return p.length > 1 ? p[p.length - 1].trim() : ""; }
+function stripHtml_(h) { return String(h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#xa0;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); }
+function getJson_(url, opts) { const r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, headers: { Accept: "application/json" } }, opts || {})); return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; }
+
+/** Builds a sheet row from the essentials; everything else gets sensible defaults. */
+function makeRow_(p) {
+  const locs = p.locations.filter(Boolean);
+  const regions = Array.from(new Set(locs.map(regionOf_)));
+  const term = p.term;
+  const termNote = term === "Summer 2028" ? "Internship in Summer 2028, the summer after junior year. Firms recruit current sophomores for it now." : "Internship in Summer 2027, the summer after sophomore year.";
+  return { url: p.url, cols: {
+    "Company": p.company, "Position or Program": p.title, "Internship Timing": term,
+    "Timing Note (Class of 2029)": "For Class of 2029 (current sophomores). " + termNote,
+    "Program Type": p.ptype, "Major Group": p.majors, "Job Function": p.func || "", "Industry": p.industry, "Specialty": p.specialty || "",
+    "Location": locs[0] || "", "All Locations": locs.join("; "), "States": Array.from(new Set(locs.map(stateOf_).filter(Boolean))).join("; "),
+    "Regions": regions.join("; "), "Work Arrangement": /virtual|remote/i.test(locs.join(" ")) ? "Virtual" : "On-site",
+    "Citizenship Requirement": p.citizenship || "Not stated on posting",
+    "Date Posted": p.posted ? fmtDate_(p.posted) : "", "Date Posted Note": p.posted ? "" : "Not shown on posting",
+    "Application Deadline": p.deadline || "", "Deadline Details": p.deadlineNote || "",
+    "Pay": p.pay || "Not published", "Pay (hourly equivalent, for sorting)": p.payHourly != null ? p.payHourly : "",
+    "Who They Hire": p.who || "", "What the Work Is": p.work || "", "Company History for This Role": p.history || "",
+    "Verification": "Added automatically from the official job site on " + fmtDate_(new Date()) + "; please review",
+    "Official Application Link": p.url, "Last Checked": fmtDate_(new Date()), "Check Notes": "Added automatically (new posting)"
+  } };
+}
+
+function discoverLockheed_(known) {
+  const base = "https://lockheedmartin.eightfold.ai/api/pcsx/";
+  const ids = [];
+  for (let start = 0; start < 400; start += 10) {
+    const j = getJson_(base + "search?domain=lockheedmartin.com&query=intern&start=" + start + "&");
+    const ps = (j && j.data && j.data.positions) || [];
+    if (!ps.length) break;
+    ps.forEach(p => { if ((p.efcustomTextLevelofexperience || [])[0] === "Co-op/Summer Intern" && !known.has("ef:" + p.id)) ids.push(p.id); });
+  }
+  const out = [];
+  const reqs = ids.map(id => ({ url: base + "position_details?position_id=" + id + "&domain=lockheedmartin.com&hl=en", headers: { Accept: "application/json" }, muteHttpExceptions: true }));
+  for (let i = 0; i < reqs.length; i += 20) {
+    UrlFetchApp.fetchAll(reqs.slice(i, i + 20)).forEach(res => {
+      if (res.getResponseCode() !== 200) return;
+      const d = (JSON.parse(res.getContentText()) || {}).data || {};
+      const name = d.name || "", txt = stripHtml_(d.jobDescription), locs = (d.locations || []).map(cityState_);
+      const pay = (d.efcustomTextCustpayrange || [])[0] || "";
+      const lo = parseFloat(pay.replace(/[$,]/g, ""));
+      const yr = (txt.match(/Typically considered an? ([A-Za-z ]+?)(?:[.,]| Pay| Full)/) || [])[1] || "";
+      if (!pay || isNaN(lo)) return;
+      if (/Calgary|CAN\b|Canada/.test(locs.join(" "))) return;
+      if (/Post ?Grad|Graduate|PhD|Master|N4|Spring|Fall/i.test(name)) return;
+      if (/Senior|Junior/.test(yr) && !/Sophomore/.test(yr)) return;
+      if (lo >= 26.81 && !/California/.test(locs.join(" "))) return;
+      const citizen = /U\.?S\.? Citizen/i.test(txt) || ((d.efcustomTextFinalclearancefortherole || [])[0] || "None") !== "None";
+      const biz = /Supply Chain|Finance|Financial|Contracts|Non-Technical|Crisis Management|Business/i.test(name);
+      out.push(makeRow_({ company: "Lockheed Martin", title: name + " (requisition " + d.displayJobId + ")", url: "https://lockheedmartin.eightfold.ai/careers/job/" + d.id,
+        term: "Summer 2027", ptype: "Paid internship, Summer 2027", majors: biz ? "Business" : "Engineering", industry: "Aerospace and Defense",
+        specialty: biz ? "Business Operations" : (/Software|Cyber|DevSecOps|IT |Information/i.test(name) ? "Software and Cybersecurity" : "Systems, Hardware and Test Engineering"),
+        func: biz ? (/Supply Chain/i.test(name) ? "Operations and Supply Chain" : "Finance and Investment Banking") : (/Software|Cyber|DevSecOps|IT |Information/i.test(name) ? "Software, Data and Cybersecurity" : "Engineering (Systems, Hardware and Test)"),
+        locations: locs, posted: d.postedTs ? new Date(d.postedTs * 1000) : null, deadline: "Rolling",
+        deadlineNote: "Rolling. Lockheed Martin closes a posting once it has enough applicants, often within days, so apply soon after it appears.",
+        pay: pay.replace(" - ", " to ") + " per hour (official posting)", payHourly: lo,
+        citizenship: citizen ? "U.S. citizenship required" : "Not stated on posting",
+        who: "Students enrolled in a bachelor's degree program who return to school after the internship" + (/Sophomore/.test(yr) ? "; the posting says the role is typically for sophomores." : "; the posting sets no minimum class year.") + (citizen ? " United States citizenship required." : ""),
+        work: "Paid internship or co-op (listed by Lockheed Martin as a co-op or summer intern position) on aerospace and defense programs.",
+        history: "Lockheed Martin re-posts internships often under new posting numbers and closes them quickly; this one was found by the daily check." }));
+    });
+  }
+  return out;
+}
+
+function discoverNorthrop_(known) {
+  const base = "https://jobs.northropgrumman.com/api/pcsx/";
+  const ids = [];
+  for (let start = 0; start < 200; start += 10) {
+    const j = getJson_(base + "search?domain=ngc.com&query=" + encodeURIComponent("2027 intern") + "&start=" + start + "&");
+    const ps = (j && j.data && j.data.positions) || [];
+    if (!ps.length) break;
+    ps.forEach(p => { if (/2027/.test(p.name) && /intern/i.test(p.name) && !/Graduate|Spring|Fall|Co-?op|PhD|Master/i.test(p.name) && !known.has("ef:" + p.id)) ids.push(p.id); });
+  }
+  const out = [];
+  ids.forEach(id => {
+    const j = getJson_(base + "position_details?position_id=" + id + "&domain=ngc.com&hl=en");
+    const d = (j && j.data) || {}; if (!d.name) return;
+    const txt = stripHtml_(d.jobDescription);
+    const pm = txt.match(/Bachelor.s:?\s*\$\s?([\d.]+)\s*(?:to|-)\s*\$\s?([\d.]+)/i);
+    const posted = d.postedTs ? new Date(d.postedTs * 1000) : new Date();
+    const dl = new Date(posted.getTime() + 20 * 86400000);
+    const biz = /Business|Finance|Contracts|Supply|Strategy|Communications|Human Resources|Skills Development/i.test(d.name);
+    out.push(makeRow_({ company: "Northrop Grumman", title: d.name.replace(/\s*-\s*[A-Za-z .]+ [A-Z]{2}$/, ""), url: "https://jobs.northropgrumman.com/careers/job/" + d.id,
+      term: "Summer 2027", ptype: "Paid internship, Summer 2027", majors: biz ? "Business" : "Engineering", industry: "Aerospace and Defense",
+      specialty: biz ? "Business Operations" : "Systems, Hardware and Test Engineering", func: biz ? "Consulting, Strategy and Business Development" : "Engineering (Systems, Hardware and Test)",
+      locations: (d.locations || []).map(cityState_), posted: posted, deadline: fmtDate_(dl),
+      deadlineNote: "Estimated " + fmtDate_(dl) + ". Northrop Grumman states the application period is about 20 days from the posting date.",
+      pay: pm ? "$" + pm[1] + " to $" + pm[2] + " per hour for undergraduates (official posting)" : "Paid; amount not published", payHourly: pm ? parseFloat(pm[1]) : null,
+      citizenship: /citizenship is a pre-requisite|U\.?S\.? Citizenship is required/i.test(txt) ? "U.S. citizenship required" : "Not stated on posting",
+      who: "Students enrolled full-time in an undergraduate or graduate degree program who will still be enrolled in fall 2027; no minimum class year is set.",
+      work: "Paid 2027 internship at Northrop Grumman. See the posting for the specific duties.",
+      history: "Northrop Grumman posts 2027 internships on a rolling basis; most postings close about 20 days after they go up." }));
+  });
+  return out;
+}
+
+function discoverLivermore_(known) {
+  const out = [];
+  const j = getJson_("https://api.smartrecruiters.com/v1/companies/LLNL/postings?limit=100&q=undergraduate");
+  ((j && j.content) || []).forEach(p => {
+    if (known.has("sr:" + p.id) || /Spring|Fall|Graduate Intern|Postdoc/i.test(p.name)) return;
+    if (!/Undergraduate|Intern/i.test(p.name)) return;
+    const biz = /Business|Procurement|Finance|Accounting|Communications|Human Resources/i.test(p.name);
+    out.push(makeRow_({ company: "Lawrence Livermore National Laboratory", title: p.name.trim(), url: "https://jobs.smartrecruiters.com/LLNL/" + p.id,
+      term: "Summer 2027", ptype: "Research internship", majors: biz ? "Business" : "Engineering", industry: "Research and Government Laboratories",
+      specialty: "National Laboratories", func: biz ? "Operations and Supply Chain" : "Research",
+      locations: ["Livermore, California"], posted: p.releasedDate ? new Date(p.releasedDate) : null, deadline: "",
+      deadlineNote: "Not listed on the posting. Livermore mentors usually finish summer selections in February, so apply by early January.",
+      pay: "$23.26 to $31.62 per hour (the laboratory's undergraduate range)", payHourly: 23.26,
+      who: "Continuing college or university undergraduates in good standing; see the posting for eligible majors. Age 18 or older.",
+      work: "Paid internship at Lawrence Livermore National Laboratory. See the posting for the project area.",
+      history: "Lawrence Livermore hosted 553 undergraduate interns in fiscal year 2025 and posts Summer 2027 internships from August through December." }));
+  });
+  return out;
+}
+
+function workdayList_(host, tenant, site, text) {
+  const out = [];
+  for (let offset = 0; offset < 200; offset += 20) {
+    const j = getJson_("https://" + host + "/wday/cxs/" + tenant + "/" + site + "/jobs", { method: "post", contentType: "application/json", payload: JSON.stringify({ appliedFacets: {}, limit: 20, offset: offset, searchText: text }) });
+    const ps = (j && j.jobPostings) || [];
+    ps.forEach(p => out.push(p));
+    if (ps.length < 20) break;
+  }
+  return out;
+}
+function workdayDetail_(host, tenant, site, path) {
+  const j = getJson_("https://" + host + "/wday/cxs/" + tenant + "/" + site + path);
+  return (j && j.jobPostingInfo) || null;
+}
+function salaryNote_(txt) { const m = stripHtml_(txt).match(/\$\s?([\d,]{5,})(?:\s*(?:-|to)\s*\$?\s?([\d,]{5,}))?/); if (!m) return null; const lo = parseInt(m[1].replace(/,/g, ""), 10); return { text: "$" + m[1] + (m[2] ? " to $" + m[2] : "") + " per year annualized, prorated (official posting)", hourly: Math.round(lo / 2080 * 100) / 100 }; }
+
+function discoverHoulihan_(known) {
+  const host = "hl.wd1.myworkdayjobs.com", out = [];
+  workdayList_(host, "hl", "Campus", "Class of 2029").forEach(p => {
+    const key = "wd:" + (p.externalPath.match(/_([^_\/]+)$/) || [])[1];
+    if (!/2029/.test(p.title) || known.has(key)) return;
+    const i = workdayDetail_(host, "hl", "Campus", p.externalPath); if (!i) return;
+    const sal = salaryNote_(i.jobDescription);
+    const locs = [i.location].concat(i.additionalLocations || []).map(s => String(s).replace(/, USA$/, "")).map(cityState_);
+    out.push(makeRow_({ company: "Houlihan Lokey", title: i.title, url: "https://" + host + "/en-US/Campus/job/" + p.externalPath.replace(/^\/job\//, ""),
+      term: "Summer 2028", ptype: "Paid internship, Summer 2028", majors: "Business", industry: "Investment Banking", specialty: "",
+      func: "Finance and Investment Banking", locations: locs, posted: i.startDate ? new Date(i.startDate + "T12:00:00") : null,
+      deadline: i.endDate ? fmtDate_(new Date(i.endDate + "T12:00:00")) : "", deadlineNote: i.endDate ? "Official posting" : "Not published on the official posting",
+      pay: sal ? sal.text : "Paid; amount not published", payHourly: sal ? sal.hourly : null,
+      who: "Students with a graduation date between December 2028 and June 2029 (current sophomores).",
+      work: "Summer 2028 financial analyst internship at Houlihan Lokey. See the posting for the group's work.",
+      history: "Houlihan Lokey opened its Summer 2028 class in late October 2026 and keeps adding groups." }));
+  });
+  return out;
+}
+
+function discoverBainCapital_(known) {
+  const host = "baincapital.wd1.myworkdayjobs.com", out = [];
+  workdayList_(host, "baincapital", "External_Public", "2028").forEach(p => {
+    const key = "wd:" + (p.externalPath.match(/_([^\/]+)$/) || [])[1];
+    if (!/2028/.test(p.title) || !/Summer Analyst/i.test(p.title) || known.has(key)) return;
+    const i = workdayDetail_(host, "baincapital", "External_Public", p.externalPath); if (!i) return;
+    out.push(makeRow_({ company: "Bain Capital", title: i.title, url: "https://" + host + "/External_Public" + p.externalPath,
+      term: "Summer 2028", ptype: "Paid internship, Summer 2028", majors: "Business, All majors", industry: "Investment Management and Trading", specialty: "Private Equity",
+      func: "Finance and Investment Banking", locations: [cityState_(String(i.location || "Boston") + (/,/.test(i.location || "") ? "" : ", Massachusetts"))],
+      posted: i.startDate ? new Date(i.startDate + "T12:00:00") : null, deadline: "", deadlineNote: "Not published on the official posting",
+      pay: "Paid; amount not published", who: "Current sophomores (see the posting for details).",
+      work: "Summer 2028 summer analyst program at Bain Capital.", history: "Bain Capital opened its Summer 2028 summer analyst programs in late November 2026." }));
+  });
+  return out;
+}
+
+function discoverLazard_(known) {
+  const host = "https://icbpjb.fa.ocs.oraclecloud.com/hcmRestApi/resources/latest/";
+  const j = getJson_(host + "recruitingCEJobRequisitions?onlyData=true&expand=requisitionList&finder=findReqs;siteNumber=CX_1001,keyword=2028,limit=50");
+  const list = (((j && j.items) || [])[0] || {}).requisitionList || [];
+  const out = [];
+  list.forEach(x => {
+    if (!/2028 Summer Analyst/i.test(x.Title) || known.has("or:" + x.Id)) return;
+    out.push(makeRow_({ company: "Lazard", title: x.Title.replace(/ - /, ": "), url: "https://icbpjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LazardStudentCareers/job/" + x.Id,
+      term: "Summer 2028", ptype: "Paid internship, Summer 2028", majors: "Business", industry: "Investment Banking", specialty: "",
+      func: "Finance and Investment Banking", locations: [String(x.PrimaryLocation || "").replace(/, United States$/, "")],
+      posted: x.PostedDate ? new Date(x.PostedDate + "T12:00:00") : null, deadline: "", deadlineNote: "See the official posting; Lazard's other 2028 summer analyst postings close January 15, 2027",
+      pay: "Paid; amount not published", who: "Students with an expected bachelor's graduation date of December 2028 or May/June 2029 (current sophomores).",
+      work: "Summer 2028 summer analyst internship at Lazard.", history: "Lazard opened its Summer 2028 class on October 23, 2026." }));
+  });
+  return out;
 }

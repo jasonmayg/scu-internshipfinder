@@ -22,6 +22,8 @@ Santa Clara University Career Center, Employer Relations. A searchable list of i
 
 6. **Daily closed-posting check (optional but recommended):** in the sheet, click **Internship Finder › Turn on daily checks**. Every morning around 6 AM the script asks each employer's job site whether the posting is still up (about 195 of the positions are on job sites that allow this: Lockheed Martin, Northrop Grumman, Workday sites, SmartRecruiters, Lazard, Greenhouse, Ashby, Susquehanna). Taken-down postings get **Status: Closed**, which hides them on the website; results go to the **Check Log** tab. No extra key is needed. **Internship Finder › Check postings now** runs it on demand. If more than half of the postings look closed at once, the script closes nothing and leaves a note, because that usually means a job site changed.
 
+7. **New postings are added automatically** as part of the same daily run (or **Internship Finder › Find new postings now**). The script searches Lockheed Martin, Northrop Grumman, Lawrence Livermore, Houlihan Lokey, Bain Capital and Lazard for internships that fit fixed rules (Summer 2027 or Class of 2029 roles; no graduate-only, junior-only or senior-only roles; for Lockheed Martin, the entry pay tier outside California) and appends them to *Open Positions* with **Verification: "Added automatically … please review"**. The **Check Log** tab lists what was added each day. Staff should skim new rows weekly and delete any that do not fit.
+
 **Hand-off:** the script runs as the person who did step 4. Before that person leaves, a staff member should repeat steps 1 to 4 with their own accounts (or the token owner should add the staff member to the repository).
 
 ## Adding or changing a position
