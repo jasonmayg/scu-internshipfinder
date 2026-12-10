@@ -102,16 +102,17 @@ const CHECK = { tab: "Open Positions", logTab: "Check Log", maxCloseShare: 0.5, 
 
 function setupDailyCheck() {
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === "checkPostings")
+    .filter(t => ["checkPostings", "dailyFindNewPostings"].indexOf(t.getHandlerFunction()) >= 0)
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("checkPostings").timeBased().everyDays(1).atHour(6).create();
+  ScriptApp.newTrigger("dailyFindNewPostings").timeBased().everyDays(1).atHour(7).create();
   try { SpreadsheetApp.getUi().alert("Daily checks are on. Every morning around 6 AM, postings that were taken down are marked Closed, new postings are added, and the website is updated."); } catch (e) {}
 }
 
 function checkPostingsNow() {
   const s = checkPostings();
   SpreadsheetApp.getUi().alert("Check finished.\n\nStill open: " + s.open + "\nClosed and hidden from the website: " + s.closed +
-    "\nCould not check automatically: " + s.unknown + "\nNot supported (check by hand): " + s.manual + "\nNew positions added: " + (s.added || 0) +
+    "\nCould not check automatically: " + s.unknown + "\nNot supported (check by hand): " + s.manual +
     (s.guard ? "\n\nNote: " + s.guard : "") + "\n\nDetails are in the \"" + CHECK.logTab + "\" tab.");
 }
 
@@ -151,19 +152,21 @@ function checkPostings() {
   }
 
   const out = { open: 0, closed: 0, unknown: 0, manual: 0, guard: guard, closedList: [] };
+  const n = values.length - 1;
+  const colVals = c => n > 0 ? sh.getRange(2, c + 1, n, 1).getValues() : [];
+  const st = colVals(cStatus), ck = colVals(cChecked), nt = colVals(cNotes);
   jobs.forEach(j => {
-    const row = j.r + 1;
-    if (!j.plan) { out.manual++; sh.getRange(row, cNotes + 1).setValue("Check by hand (no automatic check for this job site)"); return; }
-    if (j.result === "open") { out.open++; sh.getRange(row, cChecked + 1).setValue(today); sh.getRange(row, cNotes + 1).setValue("Open on the official site (automatic check)"); }
+    const i = j.r - 1;
+    if (!j.plan) { out.manual++; nt[i][0] = "Check by hand (no automatic check for this job site)"; return; }
+    if (j.result === "open") { out.open++; ck[i][0] = today; nt[i][0] = "Open on the official site (automatic check)"; }
     else if (j.result === "closed") { out.closed++; out.closedList.push(j.co + ": " + j.title);
-      sh.getRange(row, cStatus + 1).setValue("Closed"); sh.getRange(row, cChecked + 1).setValue(today);
-      sh.getRange(row, cNotes + 1).setValue("Taken down on the official site (automatic check, " + today + ")"); }
-    else { out.unknown++; sh.getRange(row, cNotes + 1).setValue("Could not check automatically on " + today + " (code " + j.code + "); check by hand"); }
+      st[i][0] = "Closed"; ck[i][0] = today; nt[i][0] = "Taken down on the official site (automatic check, " + today + ")"; }
+    else { out.unknown++; nt[i][0] = "Could not check automatically on " + today + " (code " + j.code + "); check by hand"; }
   });
+  if (n > 0) { sh.getRange(2, cStatus + 1, n, 1).setValues(st); sh.getRange(2, cChecked + 1, n, 1).setValues(ck); sh.getRange(2, cNotes + 1, n, 1).setValues(nt); }
+  SpreadsheetApp.flush();
 
-  let added = [];
-  try { added = findNewPostings(); } catch (e) { console.warn("findNewPostings: " + e); }
-  out.added = added.length;
+  const added = [];
 
   let log = ss.getSheetByName(CHECK.logTab);
   if (!log) { log = ss.insertSheet(CHECK.logTab); log.appendRow(["Date", "Still open", "Closed", "Could not check", "Check by hand", "Closed positions", "Note"]); log.getRange(1, 1, 1, 7).setFontWeight("bold"); }
@@ -228,9 +231,24 @@ const DISCOVER = { maxNewPerRun: 80 };
 const STATES = { AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming" };
 const BAY_RE = /San Francisco|Berkeley|Oakland|Livermore|Mountain View|Sunnyvale|Palo Alto|Menlo Park|Foster City|San Jose|Santa Clara|Redwood City|San Mateo|Fremont|Cupertino/i;
 
-function findNewPostingsNow() {
+/** Daily trigger: find new postings, log them, publish. Runs separately from the check so each stays well under Google's 6-minute limit. */
+function dailyFindNewPostings() {
   const added = findNewPostings();
+  logAdded_(added);
   if (added.length && PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) publishToGitHub();
+  return added;
+}
+
+function logAdded_(added) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  let log = ss.getSheetByName(CHECK.logTab);
+  if (!log) { log = ss.insertSheet(CHECK.logTab); log.appendRow(["Date", "Still open", "Closed", "Could not check", "Check by hand", "Closed positions", "Note"]); }
+  if (log.getRange(1, 8).getValue() !== "New positions added") log.getRange(1, 8, 1, 2).setValues([["New positions added", "New position names"]]).setFontWeight("bold");
+  log.appendRow([fmtDate_(new Date()), "", "", "", "", "", "New postings search", added.length, added.join("\n")]);
+}
+
+function findNewPostingsNow() {
+  const added = dailyFindNewPostings();
   SpreadsheetApp.getUi().alert(added.length ? "Added " + added.length + " new positions:\n\n" + added.slice(0, 25).join("\n") + (added.length > 25 ? "\n…" : "") : "No new positions found.");
 }
 
@@ -244,7 +262,7 @@ function findNewPostings() {
   const today = new Date();
   const found = [];
   const sources = [discoverLockheed_, discoverNorthrop_, discoverLivermore_, discoverHoulihan_, discoverBainCapital_, discoverLazard_];
-  sources.forEach(fn => { try { fn(known, today).forEach(p => found.push(p)); } catch (e) { console.warn(fn.name + ": " + e); } });
+  sources.forEach(fn => { if (timeLeft_() < 60000) return; try { fn(known, today).forEach(p => found.push(p)); } catch (e) { console.warn(fn.name + ": " + e); } });
   const add = found.filter(p => !known.has(postingKey_(p.url))).slice(0, DISCOVER.maxNewPerRun);
   if (!add.length) return [];
   const rows = add.map(p => head.map(h => p.cols[h] !== undefined ? p.cols[h] : ""));
@@ -271,7 +289,9 @@ function cityState_(s) { // "Owego, NY" or "United States-Virginia-McLean" -> "O
 function regionOf_(loc) { if (/virtual|remote/i.test(loc)) return "Virtual"; if (BAY_RE.test(loc)) return "San Francisco Bay Area"; if (/California/.test(loc)) return "California (outside the Bay Area)"; return "Other U.S. states"; }
 function stateOf_(loc) { const p = loc.split(","); return p.length > 1 ? p[p.length - 1].trim() : ""; }
 function stripHtml_(h) { return String(h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#xa0;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); }
-function getJson_(url, opts) { const r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, headers: { Accept: "application/json" } }, opts || {})); return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; }
+function getJson_(url, opts) { const r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, headers: { Accept: "application/json" } }, opts || {})); if (r.getResponseCode() !== 200) return null; try { return JSON.parse(r.getContentText()); } catch (e) { return null; } }
+const RUN_START = Date.now();
+function timeLeft_() { return 300000 - (Date.now() - RUN_START); } // stop new work after about 5 minutes
 
 /** Builds a sheet row from the essentials; everything else gets sensible defaults. */
 function makeRow_(p) {
@@ -298,18 +318,18 @@ function makeRow_(p) {
 function discoverLockheed_(known) {
   const base = "https://lockheedmartin.eightfold.ai/api/pcsx/";
   const ids = [];
-  for (let start = 0; start < 400; start += 10) {
-    const j = getJson_(base + "search?domain=lockheedmartin.com&query=intern&start=" + start + "&");
-    const ps = (j && j.data && j.data.positions) || [];
-    if (!ps.length) break;
-    ps.forEach(p => { if ((p.efcustomTextLevelofexperience || [])[0] === "Co-op/Summer Intern" && !known.has("ef:" + p.id)) ids.push(p.id); });
-  }
+  const pages = [];
+  for (let start = 0; start < 300; start += 10) pages.push({ url: base + "search?domain=lockheedmartin.com&query=intern&start=" + start + "&", headers: { Accept: "application/json" }, muteHttpExceptions: true });
+  UrlFetchApp.fetchAll(pages).forEach(res => {
+    let j = null; try { j = JSON.parse(res.getContentText()); } catch (e) {}
+    ((j && j.data && j.data.positions) || []).forEach(p => { if ((p.efcustomTextLevelofexperience || [])[0] === "Co-op/Summer Intern" && !known.has("ef:" + p.id) && ids.indexOf(p.id) < 0) ids.push(p.id); });
+  });
   const out = [];
   const reqs = ids.map(id => ({ url: base + "position_details?position_id=" + id + "&domain=lockheedmartin.com&hl=en", headers: { Accept: "application/json" }, muteHttpExceptions: true }));
   for (let i = 0; i < reqs.length; i += 20) {
     UrlFetchApp.fetchAll(reqs.slice(i, i + 20)).forEach(res => {
       if (res.getResponseCode() !== 200) return;
-      const d = (JSON.parse(res.getContentText()) || {}).data || {};
+      let d = {}; try { d = (JSON.parse(res.getContentText()) || {}).data || {}; } catch (e) { return; }
       const name = d.name || "", txt = stripHtml_(d.jobDescription), locs = (d.locations || []).map(cityState_);
       const pay = (d.efcustomTextCustpayrange || [])[0] || "";
       const lo = parseFloat(pay.replace(/[$,]/g, ""));
