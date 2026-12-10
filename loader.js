@@ -53,7 +53,9 @@ function sheetURL(tab){ return `https://docs.google.com/spreadsheets/d/${CONFIG.
 async function loadAll(){
   const today=(()=>{const d=new Date();return iso(d.getFullYear(),d.getMonth()+1,d.getDate());})();
   let pos=null, wat=null;
-  if(CONFIG.sheetId){ try{ [pos,wat]=await Promise.all([fetchCSV(sheetURL(CONFIG.positionsTab||"Open Positions")), fetchCSV(sheetURL(CONFIG.watchTab||"Watch List")).catch(()=>null)]); DATA_SOURCE="live"; }catch(e){ pos=null; } }
+  const posURL = CONFIG.positionsCsvUrl || (CONFIG.sheetId && sheetURL(CONFIG.positionsTab||"Open Positions"));
+  const watURL = CONFIG.watchCsvUrl || (CONFIG.sheetId && sheetURL(CONFIG.watchTab||"Watch List"));
+  if(posURL){ try{ [pos,wat]=await Promise.all([fetchCSV(posURL), watURL?fetchCSV(watURL).catch(()=>null):Promise.resolve(null)]); DATA_SOURCE="live"; }catch(e){ pos=null; } }
   if(!pos){ pos=await fetchCSV("data/positions.csv"); wat=await fetchCSV("data/watch.csv").catch(()=>[]); DATA_SOURCE="snapshot"; }
   else if(!wat){ wat=await fetchCSV("data/watch.csv").catch(()=>[]); }
   DATA=pos.map(toRecord).filter(Boolean).filter(r=>!(r.deadline_kind==="date"&&r.deadline<today));

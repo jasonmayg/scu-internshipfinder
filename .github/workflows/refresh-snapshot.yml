@@ -15,10 +15,14 @@ jobs:
       - name: Download sheet tabs
         run: |
           ID=$(grep -o 'sheetId: "[^"]*"' config.js | cut -d'"' -f2)
-          get() { curl -sfL "https://docs.google.com/spreadsheets/d/$ID/gviz/tq?tqx=out:csv&sheet=$1" -o "$2.new" \
-                  && head -c 200 "$2.new" | grep -q '"Company"\|"Organization"' && mv "$2.new" "$2" || rm -f "$2.new"; }
-          get "Open%20Positions" data/positions.csv
-          get "Watch%20List" data/watch.csv
+          PURL=$(grep -o 'positionsCsvUrl: "[^"]*"' config.js | cut -d'"' -f2)
+          WURL=$(grep -o 'watchCsvUrl: "[^"]*"' config.js | cut -d'"' -f2)
+          [ -z "$PURL" ] && PURL="https://docs.google.com/spreadsheets/d/$ID/gviz/tq?tqx=out:csv&sheet=Open%20Positions"
+          [ -z "$WURL" ] && WURL="https://docs.google.com/spreadsheets/d/$ID/gviz/tq?tqx=out:csv&sheet=Watch%20List"
+          get() { curl -sfL "$1" -o "$2.new" \
+                  && head -c 300 "$2.new" | grep -q 'Company\|Organization' && mv "$2.new" "$2" || rm -f "$2.new"; }
+          get "$PURL" data/positions.csv
+          get "$WURL" data/watch.csv
       - name: Commit if changed
         run: |
           git config user.name "data-snapshot-bot"
