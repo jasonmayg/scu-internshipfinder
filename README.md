@@ -5,9 +5,22 @@ Santa Clara University Career Center, Employer Relations. A searchable list of i
 ## How the data flows
 
 1. **The Google Sheet is the only place to edit data.** It lives in the Career Center shared drive:
-   *Employer Relations Team › Sophomore Internship Finder › SCU Sophomore Internship Database (Google Sheet)*.
-2. **The website reads that sheet every time someone opens it.** Changes appear on the next page load. No rebuild is needed.
-3. **A daily backup** (GitHub Action "Refresh data snapshot") copies the sheet into `data/positions.csv` and `data/watch.csv`. If Google cannot be reached, the site shows this saved copy and says so in the header.
+   *Employer Relations Team › Sophomore Internship Finder › SCU Sophomore Internship Database (Google Sheet)*. The sheet stays private to the Career Center.
+2. **The sheet publishes itself to this repository.** An Apps Script attached to the sheet (`apps-script/Code.gs`) copies the *Open Positions* and *Watch List* tabs into `data/positions.csv` and `data/watch.csv` every 15 minutes, only when something changed. The menu **Internship Finder › Publish to website now** does it immediately.
+3. **The website reads those files.** New data appears on the site about 2 to 10 minutes after a publish.
+
+## Publishing from the Google Sheet (one-time setup)
+
+1. **Create a GitHub token** (signed in as the repository owner): GitHub › Settings › Developer settings › Personal access tokens › *Fine-grained tokens* › *Generate new token*.
+   - Repository access: *Only select repositories* › `scu-internshipfinder`.
+   - Permissions › Repository permissions › **Contents: Read and write**. Nothing else.
+   - Expiration: the longest allowed. Copy the token.
+2. **Add the script to the sheet:** open the Google Sheet › *Extensions › Apps Script*. Replace everything in `Code.gs` with the contents of `apps-script/Code.gs` from this repository. Save.
+3. **Store the token:** in Apps Script, *Project Settings* (gear icon) › *Script Properties* › *Add script property*: name `GITHUB_TOKEN`, value = the token. Save.
+4. **Turn it on:** back in the editor, choose the function `setup` in the toolbar and click *Run*. Approve the permissions it asks for (it needs to read the sheet and connect to GitHub).
+5. Reload the sheet: a new **Internship Finder** menu appears.
+
+**Hand-off:** the script runs as the person who did step 4. Before that person leaves, a staff member should repeat steps 1 to 4 with their own accounts (or the token owner should add the staff member to the repository).
 
 ## Adding or changing a position
 
@@ -21,13 +34,14 @@ Edit the **Open Positions** tab of the Google Sheet:
 
 The **Watch List** tab works the same way (programs expected to open later).
 
-## Settings
+## Privacy
 
-`config.js` holds the Google Sheet ID. The sheet must be shared as **Anyone with the link: Viewer** so the website can read it. Never put student information in the sheet: anyone with the link can read it.
+Whatever is in the *Open Positions* and *Watch List* tabs becomes public on this website and in this repository. Never put student information in those tabs.
 
 ## Files
 
 - `index.html`: the page.
 - `loader.js`: reads the sheet (or the saved copy) and turns rows into positions.
-- `config.js`: which sheet to read.
-- `data/`: the daily saved copy of the sheet.
+- `config.js`: data source settings.
+- `data/`: the copy of the sheet that the website reads, written by the Apps Script.
+- `apps-script/Code.gs`: the script to paste into the Google Sheet.

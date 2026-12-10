@@ -65,6 +65,7 @@ async function boot(){
   const st=document.getElementById("dataStatus");
   try{ await loadAll(); }catch(e){ st.textContent="Could not load data. Refresh the page or contact the Career Center."; return; }
   const t=new Date().toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-  st.textContent = DATA_SOURCE==="live" ? `Live data from the Career Center sheet, loaded ${t}` : `Saved copy of the data (the live sheet could not be reached), loaded ${t}`;
+  let upd=""; try{ const m=await (await fetch("data/meta.json",{cache:"no-store"})).json(); if(m.updated) upd=new Date(m.updated).toLocaleString([], {month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){}
+  st.textContent = DATA_SOURCE==="live" ? `Live data from the Career Center sheet, loaded ${t}` : (upd ? `Data from the Career Center sheet, last updated ${upd}` : `Data from the Career Center sheet`);
   prep(); renderWatch(); stats(); render();
 }
