@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sophomore Internship Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Libre+Caslon+Text:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout follows the SCU Career Center site: white masthead with wordmark, dark slate nav band, bold sans headings, Santa Clara red actions with 2px corners. */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --panel:#f8f9fa; --ink:#212529; --muted:#5f666d; --line:#dee2e6;
+  --accent:#b30738; --accent-dark:#a32035; --accent-soft:#fbeef1; --slate:#343e48; --slate-ink:#ffffff; --gold:#8a6a12;
+  --ok:#2f6b3f; --ok-soft:#e5f1e8; --warn:#9a5a00; --warn-soft:#fbf0dc; --bad:#b30738; --bad-soft:#fbe5eb;
+  --display:"Archivo","Trade Gothic Next",system-ui,sans-serif; --body:"Archivo","Trade Gothic Next",system-ui,sans-serif;
+  --serif:"Libre Caslon Text",Georgia,serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15181b; --surface:#1c2024; --panel:#22272c; --ink:#eef0f2; --muted:#a9b0b7; --line:#343a40;
+  --accent:#f0627f; --accent-dark:#f0627f; --accent-soft:#3a1d25; --slate:#2a323a; --slate-ink:#ffffff; --gold:#e0b24a;
+  --ok:#8fd19e; --ok-soft:#1f3326; --warn:#f0b65a; --warn-soft:#3a2e17; --bad:#f0627f; --bad-soft:#3c1f27; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15181b; --surface:#1c2024; --panel:#22272c; --ink:#eef0f2; --muted:#a9b0b7; --line:#343a40;
+  --accent:#f0627f; --accent-dark:#f0627f; --accent-soft:#3a1d25; --slate:#2a323a; --slate-ink:#ffffff; --gold:#e0b24a;
+  --ok:#8fd19e; --ok-soft:#1f3326; --warn:#f0b65a; --warn-soft:#3a2e17; --bad:#f0627f; --bad-soft:#3c1f27; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.gutter{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.inner{max-width:1280px;margin:0 auto}
+.topbar{background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar .inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:18px}
+.wordmark{display:flex;flex-direction:column;line-height:1.05;text-decoration:none}
+.wordmark .u{font-family:var(--serif);color:var(--accent);font-size:22px}
+.wordmark .d{font-family:var(--serif);color:var(--ink);font-size:22px}
+.topbar .tag{font-size:13px;color:var(--muted);text-align:right}
+.navband{background:var(--slate);color:var(--slate-ink)}
+.navband .inner{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding-block:12px;font-size:15px}
+.navband .here{font-weight:600}
+.navband .crumb{opacity:.8}
+.hero{background:var(--panel);border-bottom:1px solid var(--line)}
+.hero .inner{padding-block:34px 26px;display:grid;gap:10px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,5vw,52px);line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.byline{color:var(--muted);font-size:15px;max-width:80ch}
+.wrap{max-width:1280px;margin:0 auto;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stats{display:flex;flex-wrap:wrap;gap:10px 34px;margin:6px 0 20px;padding-bottom:18px;border-bottom:3px solid var(--accent)}
+.stat b{font-family:var(--display);font-size:30px;font-weight:800;display:block;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--accent)}
+.stat span{font-size:13px;color:var(--muted)}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:16px}
+.filters label{display:grid;gap:5px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);min-width:0}
+.filters .search{grid-column:1/-1}
+.filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.fgroup label{align-content:start}
+.fgroup{align-content:start;border:0;border-top:2px solid var(--line);margin:0;padding:10px 0 0;display:grid;gap:10px;min-width:0}
+.fgroup legend{font-family:var(--display);font-weight:800;font-size:14px;color:var(--accent);padding:0 8px 0 0;letter-spacing:0;text-transform:none}
+.fnote{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font:inherit;font-size:13px;background:var(--surface);color:var(--ink);border:1px solid var(--accent);border-radius:2px;padding:4px 10px;cursor:pointer}
+.chip b{color:var(--accent);font-weight:700}
+.chip:hover{background:var(--accent-soft)}
+.loc-more{font-size:12.5px;color:var(--muted)}
+.ltag{display:inline-block;margin:3px 4px 0 0;font-size:11.5px;font-weight:700;padding:1px 6px;border-radius:2px;border:1px solid var(--line);color:var(--muted)}
+.ltag.bay{border-color:var(--accent);color:var(--accent)}
+input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--surface);border:1px solid #ced4da;border-radius:2px;padding:8px 10px;width:100%;min-width:0;text-transform:none;letter-spacing:0;font-weight:400}
+input:focus,select:focus,button:focus-visible,th button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:18px 0 10px}
+.count{font-weight:700;font-size:16px}
+.reset{font:inherit;font-size:14px;background:var(--accent);border:1px solid var(--accent);border-radius:2px;padding:7px 14px;color:#fff;cursor:pointer}
+.reset:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+.tablebox{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:2px}
+table{border-collapse:collapse;width:100%;min-width:1100px}
+th{position:sticky;top:0;background:var(--slate);text-align:left;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--slate-ink);padding:0;white-space:nowrap}
+th button{all:unset;cursor:pointer;display:flex;gap:4px;align-items:center;padding:11px 12px;width:100%;box-sizing:border-box}
+th button:hover{text-decoration:underline}
+th .arr{font-family:var(--mono);color:#ffb3c4}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.row{cursor:pointer}
+tr.row:nth-child(4n+1) td{background:var(--surface)}
+tr.row:hover td{background:var(--accent-soft)}
+tr.row[aria-expanded="true"] td{background:var(--accent-soft);border-bottom-color:transparent}
+.co{font-weight:700}
+.ti{color:var(--muted);font-size:13.5px;max-width:44ch}
+.mono{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:2px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.pill.b{color:#fff;border-color:var(--accent);background:var(--accent)}
+.pill.e{color:#fff;border-color:var(--slate);background:var(--slate)}
+.days{display:inline-block;margin-top:3px;font-size:12px;font-weight:600;padding:1px 7px;border-radius:2px}
+.days.urgent{background:var(--bad-soft);color:var(--bad)}
+.days.soon{background:var(--warn-soft);color:var(--warn)}
+.days.later{background:var(--ok-soft);color:var(--ok)}
+.days.rolling{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.bay{font-size:12px;font-weight:700;color:var(--accent)}
+tr.detail td{background:var(--accent-soft);padding:0 12px 16px}
+.sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 24px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:2px;padding:14px 16px}
+.sheet h4{margin:0 0 3px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.sheet p{margin:0;max-width:65ch}
+.sheet a{color:var(--accent);font-weight:700;word-break:break-all}
+.verif.ok{color:var(--ok)} .verif.tp{color:var(--warn)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:44px 0 4px}
+.sub{color:var(--muted);margin:0 0 12px;max-width:80ch}
+.watch table{min-width:820px}
+footer{margin-top:36px;color:var(--muted);font-size:13px;max-width:85ch}
+@media (max-width:560px){.topbar .tag{display:none}}
+@media (prefers-reduced-motion:no-preference){tr.row td{transition:background .12s}}
+.herobtns{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+.applybtn{font:inherit;font-size:16px;font-weight:700;background:var(--accent);color:#fff;border:2px solid var(--accent);border-radius:2px;padding:10px 22px;cursor:pointer;letter-spacing:.01em}
+.applybtn[aria-pressed="true"]{background:#fff;color:var(--accent)}
+.applybtn:focus-visible,.calbtn:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.herohint{color:var(--muted);font-size:14px}
+.applybar{border:1px solid var(--accent);border-left:6px solid var(--accent);background:var(--surface);padding:14px 18px;margin:10px 0 4px;display:grid;gap:10px}
+.applybar h3{margin:0;font-family:var(--display);font-size:18px}
+.applybar .next{font-size:15px}
+.applybar .clock{font-family:var(--display);font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;font-size:22px}
+.soonlist{display:flex;gap:10px;flex-wrap:wrap}
+.soonlist .card{border:1px solid var(--line);padding:8px 12px;min-width:200px;max-width:280px;background:var(--panel)}
+.soonlist .card b{display:block;font-size:14px}
+.soonlist .card span{font-size:13px;color:var(--muted)}
+.calbtn{font:inherit;font-size:14px;font-weight:600;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:2px;padding:7px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.callink{color:var(--accent);font-weight:600;white-space:nowrap}
+.watchtools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}
+.watchtools span{font-size:13px;color:var(--muted)}
+.barbtns{display:flex;gap:8px;flex-wrap:wrap}
+.export{font:inherit;font-size:14px;background:#fff;border:1px solid var(--accent);border-radius:2px;padding:7px 14px;color:var(--accent);font-weight:600;cursor:pointer}
+.export:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.applyhead{font-size:15px;margin:8px 0 8px;color:var(--ink)}
+.applygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:4px}
+.applycard{font:inherit;text-align:left;cursor:pointer;background:#fff;border:2px solid var(--tc);border-left-width:8px;border-radius:2px;padding:10px 14px;display:grid;gap:2px;color:var(--ink)}
+.applycard .ac-k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
+.applycard .ac-t{font-family:var(--display);font-size:20px;font-weight:800}
+.applycard .ac-s{font-size:13px;color:var(--muted)}
+.applycard .ac-n{font-size:13px;font-weight:700;color:var(--tc)}
+.applycard[aria-pressed="true"]{background:var(--tc);color:#fff}
+.applycard[aria-pressed="true"] .ac-k,.applycard[aria-pressed="true"] .ac-s,.applycard[aria-pressed="true"] .ac-n{color:#fff}
+.applycard:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.t27{--tc:#1d6b52}.t28{--tc:#b30738}.tpe{--tc:#3d5a80}
+.soonlist .card .term{color:#fff;font-size:11px}
+.soonlist .card .cls{color:var(--tc);font-size:12px}
+.soonlist .card .termline{margin:4px 0}
+.termline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:3px}
+.term{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:var(--tc);padding:2px 7px;border-radius:2px}
+.cls{font-size:12px;color:var(--tc);font-weight:600}
+.applynote{grid-column:1/-1;border:2px solid var(--tc);border-left-width:8px;background:#fff;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.applynote .an-t{font-size:15px;max-width:70ch}
+.applynote .an-t b{color:var(--tc)}
+.applygo{display:inline-block;background:var(--tc);color:#fff !important;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:2px;word-break:normal !important}
+.applygo:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.applybar[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<div class="topbar gutter"><div class="inner">
+  <div class="wordmark" aria-label="Santa Clara University Career Center"><span class="u">Santa Clara</span><span class="d">Career Center</span></div>
+  <div class="tag">Employer Relations · Internal research tool</div>
+</div></div>
+<nav class="navband gutter" aria-label="Section"><div class="inner">
+  <span class="here">Sophomore Internships</span><span class="crumb">2026–2027 recruiting cycle</span><span class="crumb" id="dataStatus">Loading the latest data…</span>
+</div></nav>
+<section class="hero gutter"><div class="inner">
+  <h1>Sophomore Internship Finder</h1>
+  <div class="byline">Open internships for current sophomores (Class of 2029). Each position links to the employer's official posting; confirm details there before applying.</div>
+  <div class="applyhead">Apply today: every position below is open to the Class of 2029 (current sophomores). Choose when the internship happens.</div>
+  <div class="applygrid" role="group" aria-label="Apply today by internship timing">
+    <button type="button" class="applycard t27" data-term="Summer 2027" aria-pressed="false"><span class="ac-k">Apply today</span><span class="ac-t">Summer 2027</span><span class="ac-s">The summer after sophomore year</span><span class="ac-n" data-n="Summer 2027"></span></button>
+    <button type="button" class="applycard t28" data-term="Summer 2028" aria-pressed="false"><span class="ac-k">Apply today</span><span class="ac-t">Summer 2028</span><span class="ac-s">The summer after junior year. Firms recruit sophomores for it now.</span><span class="ac-n" data-n="Summer 2028"></span></button>
+    <button type="button" class="applycard tpe" data-term="Programs and events" aria-pressed="false"><span class="ac-k">Apply today</span><span class="ac-t">Programs and events</span><span class="ac-s">Short programs, events, and career programs on set dates</span><span class="ac-n" data-n="Programs and events"></span></button>
+  </div>
+</div></section>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <form class="filters" id="filters" autocomplete="off">
+    <label class="search" for="q">Search
+      <input id="q" type="search" placeholder="Company, role, city, or keyword (for example: Sunnyvale, accounting, mergers)">
+    </label>
+    <fieldset class="fgroup"><legend>Who can apply</legend>
+      <label for="f-major">Major group<select id="f-major"></select></label>
+      <label for="f-func">Job function<select id="f-func"></select></label>
+      <label for="f-cit">Citizenship requirement<select id="f-cit"></select></label>
+    </fieldset>
+    <fieldset class="fgroup"><legend>Where</legend>
+      <label for="f-region">Region<select id="f-region"></select></label>
+      <label for="f-state">State<select id="f-state"></select></label>
+      <label for="f-arr">Work arrangement<select id="f-arr"></select></label>
+    </fieldset>
+    <fieldset class="fgroup"><legend>Industry and program</legend>
+      <label for="f-ind">Industry<select id="f-ind"></select></label>
+      <label for="f-spec">Specialty<select id="f-spec"></select></label>
+      <label for="f-term">Internship timing<select id="f-term"></select></label>
+      <label for="f-type">Program type<select id="f-type"></select></label>
+    </fieldset>
+    <fieldset class="fgroup"><legend>Timing, pay and source</legend>
+      <label for="f-posted">Date posted<select id="f-posted"></select></label>
+      <label for="f-dl">Deadline<select id="f-dl"></select></label>
+      <label for="f-pay">Pay<select id="f-pay"></select></label>
+      <label for="f-ver">Verification<select id="f-ver"></select></label>
+    </fieldset>
+    <p class="fnote">Numbers in each list show how many positions match your other filters. A position with several locations appears under each of its regions and states.</p>
+  </form>
+  <div class="chips" id="chips" aria-live="polite"></div>
+  <div class="applybar" id="applybar" hidden></div>
+
+  <div class="bar">
+    <div class="count" id="count" aria-live="polite"></div>
+    <div class="barbtns"><button class="export" id="export" type="button">Export to spreadsheet</button><button class="reset" id="reset" type="button">Clear filters</button></div>
+  </div>
+
+  <p class="ti" id="exportmsg" aria-live="polite" style="margin:0 0 8px"></p>
+  <div class="tablebox">
+    <table>
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <section class="watch">
+    <h2>Watch List: Not Yet Accepting Applications</h2>
+    <p class="sub">These programs are closed right now but expected to open this cycle. They are not counted above. Check each link on the expected date.</p>
+    <div class="watchtools"><button type="button" class="calbtn" id="calAll">Add all to calendar</button><span>Saves one file with a reminder for every program below, to import into Google Calendar or Outlook. Each row also has its own Google Calendar link.</span></div>
+    <p class="ti" id="calmsg" aria-live="polite"></p>
+    <div class="tablebox"><table>
+      <thead><tr><th><span style="display:block;padding:10px 12px">Organization</span></th><th><span style="display:block;padding:10px 12px">Program</span></th><th><span style="display:block;padding:10px 12px">Expected to open</span></th><th><span style="display:block;padding:10px 12px">Major group</span></th><th><span style="display:block;padding:10px 12px">Location</span></th><th><span style="display:block;padding:10px 12px">Pay</span></th><th><span style="display:block;padding:10px 12px">Notes</span></th><th><span style="display:block;padding:10px 12px">Reminder</span></th></tr></thead>
+      <tbody id="watch"></tbody>
+    </table></div>
+  </section>
+
+  <footer>
+    Sources: official employer, government, and nonprofit career pages, checked between October 8 and December 1, 2026, plus student-maintained trackers where noted in each row's verification field. Postings change daily; confirm on the official link before advising a student. Pay marked "third-party listing" did not come from the official posting.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="loader.js"></script>
+<script>
+let DATA = [];
+let WATCH = [];
+const TAXONOMY = [["Investment Banking", ["Mergers and Acquisitions Advisory", "Restructuring", "Capital Markets and Financing", "Private Funds Advisory", "Valuation and Financial Advisory", "Sales, Trading and Equity Research"]], ["Investment Management and Trading", ["Private Equity", "Growth Equity and Venture Capital", "Hedge Funds and Quantitative Trading"]], ["Accounting and Consulting", ["Accounting (Audit and Tax)", "Management Consulting"]], ["Insurance", ["Health and Dental Insurance"]], ["Technology", ["Software and Internet", "Payments and Financial Technology"]], ["Aerospace and Defense", ["Software and Cybersecurity", "Systems, Hardware and Test Engineering", "Business Operations"]], ["Consumer Products", ["Research and Development"]], ["Research and Government Laboratories", ["National Laboratories", "Space and Aeronautics", "Navy Research", "Health and Biomedical Research", "University Research Programs"]], ["Career Development Programs", ["Career Development Programs"]]];
+function remDate(w){ return w[8]; }
+function ymd(s){ return s.replace(/-/g,""); }
+function nextDay(s){ const x=d(s); x.setDate(x.getDate()+1); return x.getFullYear()+String(x.getMonth()+1).padStart(2,"0")+String(x.getDate()).padStart(2,"0"); }
+function remTitle(w){ return `Check: ${w[0]}, ${w[1]}`; }
+function remDetails(w){ return `Expected to open: ${w[2]}\nMajor group: ${w[3]}\nLocation: ${w[4]}\nPay: ${w[5]}${w[6]?"\nNotes: "+w[6]:""}\nOfficial page: ${w[7]}\n\nFrom the SCU Career Center Sophomore Internship Finder watch list.`; }
+function gcal(w){ return "https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(remTitle(w))+"&dates="+ymd(remDate(w))+"/"+nextDay(remDate(w))+"&details="+encodeURIComponent(remDetails(w)); }
+function icsEsc(s){ return String(s).replace(/\\/g,"\\\\").replace(/;/g,"\;").replace(/,/g,"\\,").replace(/\n/g,"\\n"); }
+function buildICS(){ const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Santa Clara University Career Center//Sophomore Internship Finder//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Sophomore Internship Watch List"];
+  WATCH.forEach((w,i)=>{ const dd=ymd(remDate(w)); L.push("BEGIN:VEVENT","UID:scu-watch-"+i+"-"+dd+"@scu-career-center","DTSTAMP:"+dd+"T120000Z","DTSTART;VALUE=DATE:"+dd,"DTEND;VALUE=DATE:"+nextDay(remDate(w)),"SUMMARY:"+icsEsc(remTitle(w)),"DESCRIPTION:"+icsEsc(remDetails(w)),"URL:"+w[7],"TRANSP:TRANSPARENT","END:VEVENT"); });
+  L.push("END:VCALENDAR"); return L.join("\r\n")+"\r\n"; }
+const TODAY = new Date(2026, 10, 4); // data as-of date
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function d(s){ if(!s) return null; const [y,m,dd]=s.split("-").map(Number); return new Date(y,m-1,dd); }
+function fmt(s){ const x=d(s); return x? `${MONTHS[x.getMonth()].slice(0,3)} ${x.getDate()}, ${x.getFullYear()}` : ""; }
+function daysLeft(s){ const x=d(s); if(!x) return null; const now=new Date(); const base=new Date(now.getFullYear(),now.getMonth(),now.getDate()); return Math.round((x-base)/86400000); }
+function esc(t){ return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+function prep(){
+DATA.forEach((r,i)=>{ r.id=i; r.official = !/Third-party|tracker|Re-check/i.test(r.verification);
+  r.hay=[r.company,r.title,r.who,r.work,r.industry,r.specialty,r.function,r.citizenship,r.ptype,r.loc_display,r.locations.join(" "),r.states.join(" "),r.majors.join(" "),r.history].join(" ").toLowerCase(); });
+}
+const RESTRICTED=["U.S. citizenship required","U.S. citizen or permanent resident"];
+function dlKeys(r){ const n=daysLeft(r.deadline); const k=[]; if(!r.deadline) k.push(r.deadline_kind); else if(n>=0){ if(n<=14)k.push("14"); if(n<=30)k.push("30"); if(n<=90)k.push("90"); } return k; }
+function postedKeys(r){ if(!r.posted) return []; const n=-daysLeft(r.posted); const k=[]; if(n<=7)k.push("7"); if(n<=30)k.push("30"); return k; }
+function payKeys(r){ const k=[]; if(r.pay_hourly!=null)k.push("amount"); if(/^(Unpaid|Free)/i.test(r.pay))k.push("unpaid"); else k.push("paid"); return k; }
+const FACETS=[
+ {id:"f-major", all:"All major groups", vals:()=>[["Business","Business"],["Engineering","Engineering"],["All majors","All majors"]], get:r=>r.majors},
+ {id:"f-func", all:"All job functions", vals:()=>["Finance and Investment Banking","Accounting","Consulting, Strategy and Business Development","Operations and Supply Chain","Software, Data and Cybersecurity","Engineering (Systems, Hardware and Test)","Research","Career Development"].map(v=>[v,v]), get:r=>[r.function]},
+ {id:"f-cit", all:"Any citizenship requirement", vals:()=>[["__open","No U.S. citizenship requirement stated"],["Open to international students","Open to international students (stated)"],["Work authorization required (no visa sponsorship)","Work authorization required (no sponsorship)"],["U.S. citizen or permanent resident","U.S. citizen or permanent resident"],["U.S. citizenship required","U.S. citizenship required"],["Not stated on posting","Not stated on posting"]], get:r=>RESTRICTED.includes(r.citizenship)?[r.citizenship]:[r.citizenship,"__open"]},
+ {id:"f-region", all:"All regions", vals:()=>["San Francisco Bay Area","California (outside the Bay Area)","Other U.S. states","Multiple sites nationwide","Virtual","Canada"].map(v=>[v,v]), get:r=>r.regions},
+ {id:"f-state", all:"All states", vals:()=>uniq(DATA.flatMap(r=>r.states)).map(v=>[v,v]), get:r=>r.states},
+ {id:"f-arr", all:"Any arrangement", vals:()=>[["On-site","On-site"],["Hybrid","Hybrid"],["Virtual","Virtual"]], get:r=>[r.arrangement]},
+ {id:"f-ind", all:"All industries", vals:()=>[...new Set([...TAXONOMY.map(([i])=>i), ...DATA.map(r=>r.industry).filter(Boolean)])].map(i=>[i,i]), get:r=>[r.industry]},
+ {id:"f-spec", all:"All specialties", vals:()=>{ const ind=document.getElementById("f-ind").value; const known=TAXONOMY.filter(([i])=>!ind||i===ind).flatMap(([i,ss])=>ss); const extra=DATA.filter(r=>(!ind||r.industry===ind)&&r.specialty&&!known.includes(r.specialty)).map(r=>r.specialty); return [...new Set([...known,...extra])].map(v=>[v,v]); }, get:r=>[r.specialty]},
+ {id:"f-term", all:"Any internship timing", vals:()=>[["Summer 2027","Summer 2027 (after sophomore year)"],["Summer 2028","Summer 2028 (after junior year)"],["Programs and events","Programs and events"]], get:r=>[r.term]},
+ {id:"f-type", all:"All program types", vals:()=>["Paid internship, Summer 2027","Paid internship, Summer 2028","Research internship","Sophomore program","Career development program"].map(v=>[v,v]), get:r=>[r.ptype]},
+ {id:"f-posted", all:"Any posting date", vals:()=>[["7","Posted in the last 7 days"],["30","Posted in the last 30 days"]], get:postedKeys},
+ {id:"f-dl", all:"Any deadline", vals:()=>[["14","Closes within 14 days"],["30","Closes within 30 days"],["90","Closes within 90 days"],["rolling","Rolling (closes when filled)"],["notlisted","Deadline not listed"]], get:dlKeys},
+ {id:"f-pay", all:"Any pay", vals:()=>[["amount","Pay amount published"],["paid","Paid (any)"],["unpaid","Unpaid or free programs"]], get:payKeys},
+ {id:"f-ver", all:"Any source", vals:()=>[["official","Confirmed on official site"],["third","Re-check before sharing"]], get:r=>[r.official?"official":"third"]},
+];
+const uniq = a => [...new Set(a)].sort();
+function qMatch(r){ const q=document.getElementById("q").value.trim().toLowerCase(); return !q || q.split(/\s+/).every(w=>r.hay.includes(w)); }
+function sel(id){ return document.getElementById(id).value; }
+function matchesExcept(r,skip){ if(!qMatch(r)) return false; for(const f of FACETS){ if(f.id===skip) continue; const v=sel(f.id); if(v && !f.get(r).includes(v)) return false; } return true; }
+function refreshFacets(){
+  for(const f of FACETS){ const s=document.getElementById(f.id), cur=s.value; const base=DATA.filter(r=>matchesExcept(r,f.id));
+    const opts=f.vals().map(([v,l])=>[v,l,base.filter(r=>f.get(r).includes(v)).length]).filter(([v,l,n])=>n>0||v===cur);
+    s.innerHTML=`<option value="">${f.all}</option>`+opts.map(([v,l,n])=>`<option value="${esc(v)}">${esc(l)} (${n})</option>`).join("");
+    s.value=[...s.options].some(o=>o.value===cur)?cur:""; }
+  const chips=FACETS.filter(f=>sel(f.id)).map(f=>{ const s=document.getElementById(f.id); const lab=s.closest("label").childNodes[0].textContent.trim(); const txt=s.options[s.selectedIndex].text.replace(/ \(\d+\)$/,"");
+    return `<button type="button" class="chip" data-clear="${f.id}"><b>${esc(lab)}:</b> ${esc(txt)} &times;</button>`; });
+  const q=document.getElementById("q").value.trim(); if(q) chips.unshift(`<button type="button" class="chip" data-clear="q"><b>Search:</b> ${esc(q)} &times;</button>`);
+  document.getElementById("chips").innerHTML=chips.join("");
+}
+const COLS = [
+  {k:"company", t:"Company and position"},
+  {k:"industry", t:"Industry"},
+  {k:"ptype", t:"Type"},
+  {k:"majors", t:"Majors"},
+  {k:"loc_display", t:"Location"},
+  {k:"posted", t:"Posted"},
+  {k:"deadline", t:"Deadline"},
+  {k:"pay", t:"Pay"},
+];
+let sortKey="posted", sortDir=-1, open=new Set();
+
+function sortVal(r,k){
+  if(k==="deadline") return r.deadline || "9999";
+  if(k==="posted") return r.posted || (sortDir>0 ? "9999" : "0000");
+  if(k==="pay") return r.pay_hourly==null ? (sortDir>0? 1e9 : -1) : r.pay_hourly;
+  if(k==="majors") return r.majors.join(", ");
+  if(k==="industry") return (r.industry+" "+r.specialty).toLowerCase();
+  if(k==="loc_display") return (r.locations[0]||r.loc_display).toLowerCase();
+  return (r[k]||"").toLowerCase();
+}
+function renderHead(){
+  document.getElementById("thead").innerHTML = COLS.map(c=>{
+    const active = applyMode ? c.k==="deadline" : sortKey===c.k; const dir = applyMode ? 1 : sortDir;
+    const a = active ? (dir>0?"▲":"▼") : "";
+    const sortAttr = active ? (dir>0?"ascending":"descending") : "none";
+    return `<th aria-sort="${sortAttr}"><button type="button" data-k="${c.k}">${c.t} <span class="arr">${a}</span></button></th>`;
+  }).join("");
+}
+let applyMode=false; let applyTerm=null;
+const TERM_CLS={"Summer 2027":"t27","Summer 2028":"t28","Programs and events":"tpe"};
+const TERM_SHORT={"Summer 2027":"after sophomore year","Summer 2028":"after junior year, recruiting now","Programs and events":""};
+function termBadge(r){ const s = r.term==="Programs and events" ? r.term_note : TERM_SHORT[r.term]; return `<div class="termline ${TERM_CLS[r.term]}"><span class="term">${esc(r.term)}</span><span class="cls">Class of 2029${s?" · "+esc(s):""}</span></div>`; }
+function applyLabel(r){ return r.term==="Programs and events" ? "Apply for this program" : `Apply for ${r.term}`; }
+function canApply(r){ if(!r.official) return false; if(r.posted && daysLeft(r.posted)>0) return false; if(r.deadline){ const n=daysLeft(r.deadline); return n!=null && n>=0; } return true; }
+function applyRank(r){ return r.deadline ? r.deadline : (r.deadline_kind==="rolling" ? "9998" : "9999"); }
+function filtered(){
+  if(applyMode) return DATA.filter(r=>canApply(r)&&r.term===applyTerm&&matchesExcept(r,null)).sort((a,b)=>{ const x=applyRank(a), y=applyRank(b); return (x>y?1:x<y?-1:0) || a.company.localeCompare(b.company) || a.title.localeCompare(b.title); });
+  return DATA.filter(r=>matchesExcept(r,null)).sort((a,b)=>{ const x=sortVal(a,sortKey), y=sortVal(b,sortKey);
+    return (x>y?1:x<y?-1:0)*sortDir || a.company.localeCompare(b.company) || a.title.localeCompare(b.title); });
+}
+function dlCell(r){
+  if(!r.deadline) return `<span class="days rolling">${r.deadline_kind==="rolling"?"Rolling":"Not listed"}</span><div class="ti">${esc(r.deadline_short)}</div>`;
+  const n=daysLeft(r.deadline);
+  let tag=""; if(n!=null){ const cls=n<=7?"urgent":n<=30?"soon":"later";
+    tag = n<0 ? `<span class="days urgent">Passed</span>` : `<span class="days ${cls}">${n===0?"Closes today":n===1?"1 day left":n+" days left"}</span>`; }
+  return `<div class="mono">${fmt(r.deadline)}</div>${tag}`;
+}
+function locCell(r){
+  const L=r.locations.length?r.locations:[];
+  let main=L.length?esc(L[0]):esc(r.loc_display);
+  let more=""; if(L.length>1) more=`<div class="loc-more">+ ${L.length-1} more: ${esc(L.slice(1).join("; "))}</div>`;
+  else if(r.regions.includes("Multiple sites nationwide")&&L.length) more=`<div class="loc-more">${esc(r.loc_display.split("; ").slice(1).join("; "))}</div>`;
+  const tags=[]; if(r.regions.includes("San Francisco Bay Area")) tags.push(`<span class="ltag bay">${r.regions.some(x=>x!=="San Francisco Bay Area")?"Bay Area option":"Bay Area"}</span>`);
+  if(r.arrangement!=="On-site") tags.push(`<span class="ltag">${r.arrangement}</span>`);
+  if(r.regions.includes("Multiple sites nationwide")) tags.push(`<span class="ltag">Multiple sites</span>`);
+  return main+more+(tags.length?`<div>${tags.join("")}</div>`:"");
+}
+function render(){
+  renderHead(); refreshFacets();
+  const list=filtered();
+  document.querySelectorAll(".ac-n").forEach(el=>{ const n=DATA.filter(r=>canApply(r)&&r.term===el.dataset.n).length; el.textContent=`${n} open now`; });
+  document.getElementById("count").textContent = applyMode ? `Apply today, ${applyTerm}: ${list.length} positions accepting applications now, soonest deadline first` : `Showing ${list.length} of ${DATA.length} open positions, newest posting first`.replace(", newest posting first", sortKey==="posted"&&sortDir<0?", newest posting first":"");
+  renderApplyBar(list);
+  const tb=document.getElementById("tbody");
+  if(!list.length){ tb.innerHTML=`<tr><td colspan="8" class="empty">No positions match these filters. Clear a filter to see more.</td></tr>`; return; }
+  tb.innerHTML = list.map(r=>{
+    const isOpen=open.has(r.id);
+    const majors=r.majors.map(m=>`<span class="pill ${m==="Business"?"b":m==="Engineering"?"e":""}">${m}</span>`).join(" ");
+    const main = `<tr class="row" tabindex="0" data-id="${r.id}" aria-expanded="${isOpen}">
+      <td>${termBadge(r)}<div class="co">${esc(r.company)}</div><div class="ti">${esc(r.title)}</div></td>
+      <td><div>${esc(r.industry)}</div><div class="ti">${esc(r.specialty)}</div></td>
+      <td>${esc(r.ptype)}</td>
+      <td>${majors}</td>
+      <td>${locCell(r)}</td>
+      <td>${r.posted?`<span class="mono">${fmt(r.posted)}</span>`:`<span class="ti">${esc(r.posted_note)}</span>`}</td>
+      <td>${dlCell(r)}</td>
+      <td>${esc(r.pay)}</td></tr>`;
+    if(!isOpen) return main;
+    return main + `<tr class="detail"><td colspan="8"><div class="sheet">
+      <div class="applynote ${TERM_CLS[r.term]}"><div class="an-t">You are applying for: <b>${r.term==="Programs and events"?"a program or event":r.term+" internship"}</b>. ${esc(r.term_note)} Open to the Class of 2029 (current sophomores).</div><a class="applygo" href="${esc(r.url)}" target="_blank" rel="noopener">${applyLabel(r)} on the official site</a></div>
+      <div><h4>Who they hire</h4><p>${esc(r.who)}</p></div>
+      <div><h4>What the work is</h4><p>${esc(r.work)}</p></div>
+      <div><h4>Company history for this role</h4><p>${esc(r.history)}</p></div>
+      <div><h4>Deadline details</h4><p>${esc(r.deadline_note || (r.deadline?fmt(r.deadline):""))}</p></div>
+      <div><h4>Industry and job function</h4><p>${esc(r.industry)}: ${esc(r.specialty)}. Function: ${esc(r.function)}.</p></div>
+      <div><h4>Location and arrangement</h4><p>${esc(r.locations.length?r.locations.join("; "):r.loc_display)}${r.regions.includes("Multiple sites nationwide")&&r.locations.length?" ("+esc(r.loc_display.split("; ").slice(1).join("; "))+")":""}. ${esc(r.arrangement)}.</p></div>
+      <div><h4>Citizenship requirement</h4><p>${esc(r.citizenship)}</p></div>
+      <div><h4>Verification</h4><p class="verif ${r.official?"ok":"tp"}">${esc(r.verification)}</p></div>
+      <div style="grid-column:1/-1"><h4>Official application link</h4><p><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></p></div>
+    </div></td></tr>`;
+  }).join("");
+}
+function endOfDay(s){ const x=d(s); return new Date(x.getFullYear(),x.getMonth(),x.getDate(),23,59,59); }
+function countdown(s){ let ms=endOfDay(s)-new Date(); if(ms<0) ms=0; const dd=Math.floor(ms/86400000), h=Math.floor(ms%86400000/3600000), m=Math.floor(ms%3600000/60000), sec=Math.floor(ms%60000/1000);
+  return `${dd} day${dd===1?"":"s"} ${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`; }
+let clockTimer=null;
+function renderApplyBar(list){
+  const bar=document.getElementById("applybar"); clearInterval(clockTimer);
+  if(!applyMode){ bar.hidden=true; bar.innerHTML=""; return; }
+  bar.hidden=false;
+  const dated=list.filter(r=>r.deadline); const week=dated.filter(r=>daysLeft(r.deadline)<=7).length;
+  const rolling=list.filter(r=>!r.deadline&&r.deadline_kind==="rolling").length;
+  if(!dated.length){ bar.innerHTML=`<h3>${esc(applyTerm)}: ${list.length} positions accepting applications now</h3><div class="next">None of them has a fixed deadline. ${rolling} review applications on a rolling basis, so earlier is better.</div>`; return; }
+  const nx=dated[0];
+  bar.innerHTML=`<h3>${esc(applyTerm)}: ${list.length} positions accepting applications now · ${week} close within 7 days · ${rolling} rolling</h3>
+    <div class="ti">${applyTerm==="Summer 2027"?"These internships happen in Summer 2027, the summer after sophomore year.":applyTerm==="Summer 2028"?"These internships happen in Summer 2028, the summer after junior year. Firms recruit current sophomores for them now, about 18 months ahead.":"Short programs and events on set dates; each card shows when it happens."}</div>
+    <div class="next">Next deadline: <b>${esc(nx.company)}</b>, ${esc(nx.title)} (${fmt(nx.deadline)}, 11:59 PM)<br>Time left: <span class="clock" id="clock">${countdown(nx.deadline)}</span></div>
+    <div class="soonlist">${dated.slice(0,5).map(r=>`<div class="card"><b>${esc(r.company)}</b><span>${esc(r.title.length>70?r.title.slice(0,68)+"…":r.title)}</span><br>${termBadge(r)}<span class="days ${daysLeft(r.deadline)<=7?"urgent":daysLeft(r.deadline)<=30?"soon":"later"}">${daysLeft(r.deadline)===0?"Closes today":daysLeft(r.deadline)===1?"1 day left":daysLeft(r.deadline)+" days left"}</span> <a class="callink" href="${esc(r.url)}" target="_blank" rel="noopener">${applyLabel(r)}</a></div>`).join("")}</div>
+    <div class="ti">Rolling positions appear after dated ones: apply early, because they close once filled. Positions marked "Re-check before sharing" are left out of this view.</div>`;
+  clockTimer=setInterval(()=>{ const c=document.getElementById("clock"); if(c) c.textContent=countdown(nx.deadline); },1000);
+}
+function exportRows(list){
+  const H=["Company","Position","Internship Timing","Timing Note (Class of 2029)","Program Type","Major Group","Job Function","Industry","Specialty","Location","All Locations","Regions","Work Arrangement","Citizenship Requirement","Date Posted","Application Deadline","Days Left","Deadline Details","Pay","Who They Hire","What the Work Is","Company History for This Role","Verification","Official Application Link"];
+  const rows=list.map(r=>[r.company,r.title,r.term,r.class_note+". "+r.term_note,r.ptype,r.majors.join(", "),r.function,r.industry,r.specialty,r.loc_display,r.locations.join("; "),r.regions.join("; "),r.arrangement,r.citizenship,
+    r.posted?d(r.posted):(r.posted_note||""), r.deadline?d(r.deadline):(r.deadline_kind==="rolling"?"Rolling":"Not listed"), r.deadline?daysLeft(r.deadline):"",
+    r.deadline_note||r.deadline_short||"", r.pay, r.who, r.work, r.history, r.verification, r.url]);
+  return [H,...rows];
+}
+function exportName(ext){ const n=new Date(); return `SCU Sophomore Internships ${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}.${ext}`; }
+function filterSummary(){ const parts=[]; if(applyMode) parts.push("Apply today: "+applyTerm); const q=document.getElementById("q").value.trim(); if(q) parts.push("Search: "+q);
+  FACETS.forEach(f=>{ const s=document.getElementById(f.id); if(s.value){ parts.push(s.closest("label").childNodes[0].textContent.trim()+": "+s.options[s.selectedIndex].text.replace(/ \(\d+\)$/,"")); } });
+  return parts.length?parts.join("; "):"No filters (all open positions)"; }
+function buildXLSX(list){
+  const aoa=exportRows(list); const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"mmm d, yyyy"});
+  ws["!cols"]=[24,44,16,34,24,18,26,24,26,26,30,26,14,26,14,16,9,40,30,50,50,50,40,50].map(w=>({wch:w}));
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:aoa[0].length-1}})};
+  ws["!freeze"]={xSplit:2,ySplit:1};
+  for(let i=1;i<aoa.length;i++){ const c=ws[XLSX.utils.encode_cell({r:i,c:23})]; if(c&&c.v) c.l={Target:String(c.v)}; }
+  const about=XLSX.utils.aoa_to_sheet([["Santa Clara University Career Center, Employer Relations"],["Sophomore Internship Finder export"],["Exported",new Date().toLocaleString()],["Positions",list.length],["Filters applied",filterSummary()],["Data source",(DATA_SOURCE==="live"?"Live Career Center Google Sheet":"Saved snapshot")+". Confirm each posting on its official link before advising a student."]]);
+  about["!cols"]=[{wch:18},{wch:90}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Positions"); XLSX.utils.book_append_sheet(wb,about,"About This Export");
+  return XLSX.write(wb,{bookType:"xlsx",type:"array",cellDates:true});
+}
+function buildPosCSV(list){ const q=v=>{ if(v instanceof Date) v=fmt(v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0")); return '"'+String(v).replace(/"/g,'""')+'"'; };
+  return "\ufeff"+exportRows(list).map(r=>r.map(q).join(",")).join("\r\n")+"\r\n"; }
+document.getElementById("export").addEventListener("click",async()=>{
+  const msg=document.getElementById("exportmsg"); const list=filtered();
+  if(!list.length){ msg.textContent="No positions match these filters, so there is nothing to export."; return; }
+  const useX = typeof XLSX!=="undefined"; const ext=useX?"xlsx":"csv";
+  let data; try{ data = useX ? buildXLSX(list) : buildPosCSV(list); }catch(err){ data=buildPosCSV(list); }
+  const name=exportName(data instanceof ArrayBuffer || ArrayBuffer.isView(data) ? "xlsx" : "csv");
+  const done=`Saved ${name} with ${list.length} position${list.length===1?"":"s"} (${filterSummary()}).`;
+  if(location.protocol==="file:" || !window.claude){
+    const b=new Blob([data],{type: name.endsWith("xlsx")?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"text/csv"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); msg.textContent=done; return; }
+  if(!dlApi){ try{ dlApi=await window.claude.use("downloads"); }catch(e){} }
+  if(!dlApi){ msg.textContent="Saving files is not available in this view. Open the page in a browser tab and try again."; return; }
+  try{ await dlApi.save({filename:name, data}); msg.textContent=done; }
+  catch(err){ msg.textContent = err&&err.code==="declined" ? "Export cancelled." : "Saving files is not available in this view. Open the page in a browser tab and try again."; }
+});
+function stats(){
+  const soon=DATA.filter(r=>{const n=daysLeft(r.deadline);return n!=null&&n>=0&&n<=14;}).length;
+  const s=[[DATA.length,"open positions"],[DATA.filter(r=>r.majors.includes("Business")).length,"for business majors"],
+    [DATA.filter(r=>r.majors.includes("Engineering")).length,"for engineering majors"],
+    [DATA.filter(r=>r.regions.includes("San Francisco Bay Area")).length,"with a Bay Area location"],[soon,"close within 14 days"]];
+  document.getElementById("stats").innerHTML=s.map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+}
+function setApply(term){ applyTerm = (applyTerm===term) ? null : term; applyMode = !!applyTerm;
+  document.querySelectorAll(".applycard").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.term===applyTerm))); }
+document.querySelectorAll(".applycard").forEach(b=>b.addEventListener("click",()=>{ setApply(b.dataset.term); render(); if(applyMode) document.getElementById("applybar").scrollIntoView({behavior:"smooth",block:"start"}); }));
+document.getElementById("thead").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(applyMode){ setApply(applyTerm); }
+  const k=b.dataset.k; if(sortKey===k) sortDir=-sortDir; else { sortKey=k; sortDir=1; } render(); });
+function toggle(tr){ const id=Number(tr.dataset.id); open.has(id)?open.delete(id):open.add(id); render(); }
+document.getElementById("tbody").addEventListener("click",e=>{ if(e.target.closest("a")) return; const tr=e.target.closest("tr.row"); if(tr) toggle(tr); });
+document.getElementById("tbody").addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ const tr=e.target.closest("tr.row"); if(tr){ e.preventDefault(); toggle(tr);} }});
+document.getElementById("filters").addEventListener("input",e=>{ if(e.target.id==="f-ind") document.getElementById("f-spec").value=""; render(); });
+document.getElementById("chips").addEventListener("click",e=>{ const b=e.target.closest("[data-clear]"); if(!b) return; document.getElementById(b.dataset.clear).value=""; if(b.dataset.clear==="f-ind") document.getElementById("f-spec").value=""; render(); });
+document.getElementById("filters").addEventListener("submit",e=>e.preventDefault());
+document.getElementById("reset").addEventListener("click",()=>{ document.getElementById("filters").reset(); render(); });
+function renderWatch(){ document.getElementById("watch").innerHTML = WATCH.map(w=>`<tr><td class="co">${esc(w[0])}</td><td>${esc(w[1])}</td><td>${esc(w[2])}</td><td>${esc(w[3])}</td><td>${esc(w[4])}</td><td>${esc(w[5])}</td><td class="ti"><a href="${esc(w[7])}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Official page</a>${w[6]?" · "+esc(w[6]):""}</td><td><div class="mono">${fmt(remDate(w))}</div><a class="callink" href="${gcal(w)}" target="_blank" rel="noopener">Add to Google Calendar</a></td></tr>`).join(""); }
+function buildCSV(){ const q=v=>'"'+String(v).replace(/"/g,'""')+'"'; const md=s=>{const x=d(s);return String(x.getMonth()+1).padStart(2,"0")+"/"+String(x.getDate()).padStart(2,"0")+"/"+x.getFullYear();};
+  return ["Subject,Start Date,End Date,All Day Event,Description,Location,Private"].concat(WATCH.map(w=>[remTitle(w),md(remDate(w)),md(remDate(w)),"True",remDetails(w),w[4],"False"].map(q).join(","))).join("\r\n")+"\r\n"; }
+let dlApi=null;
+if(location.protocol!=="file:" && window.claude && window.claude.use){ window.claude.use("downloads").then(x=>{ dlApi=x; }).catch(()=>{}); }
+document.getElementById("calAll").addEventListener("click",async e=>{ e.preventDefault(); const msg=document.getElementById("calmsg");
+  if(location.protocol==="file:" || !window.claude){
+    const b=new Blob([buildICS()],{type:"text/calendar"}); const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="watch-list-reminders.ics"; document.body.appendChild(a); a.click(); a.remove();
+    msg.textContent="Saved watch-list-reminders.ics. Double-click it to add the reminders to Apple Calendar or Outlook, or import it in Google Calendar (Settings, then Import and export)."; return; }
+  if(!dlApi){ msg.textContent="Saving files is not available in this view. Use the Google Calendar link on each row instead."; return; }
+  try{ await dlApi.save({filename:"watch-list-reminders.csv", data:buildCSV()}); msg.textContent="Saved watch-list-reminders.csv. In Google Calendar, open Settings, then Import and export, and import this file. Outlook can import it too."; }
+  catch(err){ msg.textContent = err&&err.code==="declined" ? "Save cancelled." : "Saving files is not available in this view. Use the Google Calendar link on each row instead."; } });
+boot();
+</script>
+</body>
+</html>
