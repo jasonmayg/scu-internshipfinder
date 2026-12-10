@@ -71,11 +71,22 @@ function toCsv_(rows) {
     .join("\n") + "\n";
 }
 
+/** UrlFetchApp with up to 3 tries, for brief network errors such as "Address unavailable". */
+function fetchRetry_(url, opts) {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    try { const r = UrlFetchApp.fetch(url, opts); if (r.getResponseCode() < 500) return r; last = new Error("HTTP " + r.getResponseCode()); }
+    catch (e) { last = e; }
+    Utilities.sleep(2000 * (i + 1));
+  }
+  throw last;
+}
+
 function putFile_(path, content, token, message) {
   const url = "https://api.github.com/repos/" + FINDER.owner + "/" + FINDER.repo + "/contents/" + path;
   const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
   let sha = null;
-  const get = UrlFetchApp.fetch(url + "?ref=" + FINDER.branch, { headers: headers, muteHttpExceptions: true });
+  const get = fetchRetry_(url + "?ref=" + FINDER.branch, { headers: headers, muteHttpExceptions: true });
   if (get.getResponseCode() === 200) {
     const j = JSON.parse(get.getContentText());
     sha = j.sha;
@@ -84,7 +95,7 @@ function putFile_(path, content, token, message) {
   }
   const body = { message: message, branch: FINDER.branch, content: Utilities.base64Encode(content, Utilities.Charset.UTF_8) };
   if (sha) body.sha = sha;
-  const put = UrlFetchApp.fetch(url, { method: "put", headers: headers, contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true });
+  const put = fetchRetry_(url, { method: "put", headers: headers, contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true });
   if (put.getResponseCode() >= 300) throw new Error("GitHub refused " + path + ": " + put.getResponseCode() + " " + put.getContentText().slice(0, 300));
   return true;
 }
@@ -173,7 +184,9 @@ function checkPostings() {
   if (log.getRange(1, 8).getValue() !== "New positions added") log.getRange(1, 8, 1, 2).setValues([["New positions added", "New position names"]]).setFontWeight("bold");
   log.appendRow([today, out.open, out.closed, out.unknown, out.manual, out.closedList.join("\n"), guard, added.length, added.join("\n")]);
 
-  if (PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) publishToGitHub();
+  if (PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) {
+    try { publishToGitHub(); } catch (e) { out.guard = (out.guard ? out.guard + " " : "") + "The website could not be updated this time (" + e.message + "); it will update automatically within 15 minutes."; }
+  }
   return out;
 }
 
@@ -235,7 +248,9 @@ const BAY_RE = /San Francisco|Berkeley|Oakland|Livermore|Mountain View|Sunnyvale
 function dailyFindNewPostings() {
   const added = findNewPostings();
   logAdded_(added);
-  if (added.length && PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) publishToGitHub();
+  if (added.length && PropertiesService.getScriptProperties().getProperty("GITHUB_TOKEN")) {
+    try { publishToGitHub(); } catch (e) { console.warn("publish: " + e); }
+  }
   return added;
 }
 
